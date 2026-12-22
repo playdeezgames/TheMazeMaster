@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Maze Master</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; background: #0c0c0c; color: #ccc; font: 16px/1.4 Consolas, "DejaVu Sans Mono", Menlo, monospace; }
+  main { box-sizing: border-box; flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 12px; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; align-content: flex-start; gap: 8px 24px; }
+  canvas { display: block; }
+  canvas[hidden] { display: none; }
+  #panel { flex: 1 1 300px; min-width: 0; max-width: 640px; }
+  #log { overflow-y: auto; }
+  h1 { margin: 0 0 1em; color: #e23bc8; font: inherit; font-size: min(18px, calc((100vw - 24px) / 25)); line-height: 1.2; white-space: pre; }
+  p { margin: 0; white-space: pre-wrap; }
+  .olive { color: #c19c00; } .red { color: #e74856; }
+  #help, #title { margin: 8px 0 4px; }
+  #choices button { display: block; width: 100%; min-height: 40px; padding: 4px 8px 4px 4ch; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-indent: -2ch; cursor: pointer; touch-action: manipulation; }
+  #choices button::before { content: "  "; white-space: pre; }
+  #choices button:focus, #choices button:hover { color: #6c9cff; outline: none; }
+  #choices button:focus::before { content: "> "; }
+  #choices button:focus-visible { background: #1b1f33; }
+  #pad { display: none; }
+  .touch.playing #pad { display: grid; grid-template: "a u b" 60px "l d r" 60px / 72px 72px 72px; gap: 6px; justify-content: center; margin-top: 8px; }
+  #pad button { background: #1b1f33; color: #c19c00; border: 1px solid #c19c00; border-radius: 6px; font-size: 24px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .touch #help { display: none; }
+  footer { max-width: 84ch; margin: 0 auto; padding: 8px 12px 12px; color: #8a8a8a; font-size: 12px; text-align: center; }
+  footer a, footer button { color: #ccc; }
+  footer button { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="map" role="img" aria-label="Map" hidden></canvas>
+  <div id="panel">
+    <div id="log" aria-live="polite"></div>
+    <p id="help" hidden><span class="olive">▲▼►◄</span> - Navigate | <span class="olive">Esc</span> or <span class="olive">Backspace</span> - Menu</p>
+    <p id="title"></p>
+    <div id="choices" role="group" aria-labelledby="title"></div>
+    <div id="pad">
+      <button style="grid-area:u" data-way="0" aria-label="Up">▲</button><button style="grid-area:l" data-way="3" aria-label="Left">◄</button><button style="grid-area:d" data-way="2" aria-label="Down">▼</button><button style="grid-area:r" data-way="1" aria-label="Right">►</button>
+    </div>
+  </div>
+</main>
+<footer>
+  The Maze Master by TheGrumpyGameDev, with music by Graham Weldon, for Jam for All BASIC Dialects (#4) (Visual Basic, 2023). Rebuilt in Odin and WebAssembly in December 2026 by Claude, an AI agent (Claude Code), at the author's direction. The game is kept in this browser.<br>
+  Map font: <a href="https://mby.itch.io/dinobyte">DINOBYTE</a> by mby (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).<span class="ll-only" hidden> Feedback by LootLocker.</span><br>
+  <button id="sound"></button> &middot; <span class="ll-only" hidden><a href="#" id="feedback-link">Send feedback</a> &middot; </span><a href="https://thegrumpygamedev.itch.io/">itch.io</a> &middot; <a href="https://playdeezgames.github.io/oeuvre-of-splorr/">more games</a>
+</footer>
+<script src="odin.js?v=93df319e28"></script>
+<script src="lootlocker.js?v=93df319e28"></script>
+<script>
+// Feedback (the shared SPLORR!! LootLocker form, splorr/Tech/LootLocker.md in the vault). The link stays
+// hidden while LL_KEY is empty: no LootLocker game yet (creating one is the author's call).
+const LL_DOMAIN = "";
+const LL_KEY = "";
+const feedback = LL_KEY ? LootLocker({
+  domain: LL_DOMAIN, key: LL_KEY, version: "1.0.0", idKey: "the-maze-master:ll-player",
+}).feedbackDialog({ game: "The Maze Master" }) : null;
+if (feedback) {
+  document.querySelectorAll(".ll-only").forEach((el) => { el.hidden = false; });
+  document.getElementById("feedback-link").addEventListener("click", (e) => { e.preventDefault(); feedback.open(); });
+}
+</script>
+<script>
+  // The original's title was drawn with a FIGlet font, like this.
+  const TITLE_ART = String.raw`
+ _____ _
+|_   _| |__   ___
+  | | | '_ \ / _ \
+  | | | | | |  __/
+  |_| |_| |_|\___|
+ __  __
+|  \/  | __ _ _______
+| |\/| |/ _${"`"} |_  / _ \
+| |  | | (_| |/ /  __/
+|_|  |_|\__,_/___\___|
+ __  __           _
+|  \/  | __ _ ___| |_ ___ _ __
+| |\/| |/ _${"`"} / __| __/ _ \ '__|
+| |  | | (_| \__ \ ||  __/ |
+|_|  |_|\__,_|___/\__\___|_|`.slice(1);
+  const $ = (id) => document.getElementById(id);
+  const log = $("log"), title = $("title"), choices = $("choices"), map = $("map"), pen = map.getContext("2d");
+  const SAVE_KEY = "the-maze-master:save", SOUND_KEY = "the-maze-master:sound";
+  const memory = new odin.WasmMemoryInterface();
+  const stored = (key) => { try { return localStorage.getItem(key) || ""; } catch (e) { return ""; } };
+  const store = (key, value) => { try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch (e) {} };
+  let playing = false;
+  if (matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints > 0 && innerWidth < 768)) document.body.classList.add("touch");
+
+  // The map: cells of 6 by 8 pixels, tinted from the font sheet. In the order of `Color` in game/screen.odin.
+  const COLORS = ["#3b78ff", "#cccccc", "#767676", "#e74856", "#13a10e", "#c800b0", "#f2f2f2", "#c19c00", "#61d6d6", "#a05cff", "#f9f1a5"];
+  const CW = 6, CH = 8;
+  // Walls, fences and doors are drawn here, as clean lines that meet: [x, y, width, height] in font pixels.
+  const LINES = {
+    205: [[0, 2, 6, 1], [0, 5, 6, 1]], 186: [[1, 0, 1, 8], [4, 0, 1, 8]],
+    187: [[0, 2, 5, 1], [4, 2, 1, 6], [0, 5, 2, 1], [1, 5, 1, 3]], 201: [[1, 2, 5, 1], [1, 2, 1, 6], [4, 5, 2, 1], [4, 5, 1, 3]],
+    188: [[0, 5, 5, 1], [4, 0, 1, 6], [0, 2, 2, 1], [1, 0, 1, 3]], 200: [[1, 5, 5, 1], [1, 0, 1, 6], [4, 2, 2, 1], [4, 0, 1, 3]],
+    196: [[0, 3, 6, 2]], 179: [[2, 0, 2, 8]],
+    191: [[0, 3, 4, 2], [2, 3, 2, 5]], 218: [[2, 3, 4, 2], [2, 3, 2, 5]], 217: [[0, 3, 4, 2], [2, 0, 2, 5]], 192: [[2, 3, 4, 2], [2, 0, 2, 5]],
+    219: [[0, 0, 6, 8]], // solid
+  };
+  let sheets = null, size = 0, characters = null, colors = null;
+  const drawMap = () => {
+    map.hidden = !size;
+    if (!size) return;
+    const wide = innerWidth >= 700;
+    const room = wide ? Math.min(innerWidth * 0.55, 560) : innerWidth - 24;
+    const css = Math.min(room / (size * CW), (wide ? Math.max(240, innerHeight - 170) : innerHeight * 0.42) / (size * CH));
+    const s = Math.max(1, Math.ceil(css * (devicePixelRatio || 1) - 0.01)); // whole pixels, shrunk by the browser
+    map.width = size * CW * s; map.height = size * CH * s;
+    map.style.width = size * CW * css + "px"; map.style.height = size * CH * css + "px";
+    log.style.maxHeight = wide ? Math.max(120, size * CH * css - 170) + "px" : "11.5em";
+    if (!sheets) return;
+    pen.imageSmoothingEnabled = false;
+    characters.forEach((c, i) => {
+      if (LINES[c]) {
+        pen.fillStyle = COLORS[colors[i]];
+        for (const [x, y, w, h] of LINES[c]) pen.fillRect(((i % size) * CW + x) * s, (Math.floor(i / size) * CH + y) * s, w * s, h * s);
+      } else if (c !== 32) pen.drawImage(sheets[colors[i]], (c % 16) * CW, (c >> 4) * CH, CW, CH, (i % size) * CW * s, Math.floor(i / size) * CH * s, CW * s, CH * s);
+    });
+  };
+  const font = new Image();
+  font.onload = () => {
+    sheets = COLORS.map((color) => {
+      const c = document.createElement("canvas");
+      c.width = font.width; c.height = font.height;
+      const x = c.getContext("2d");
+      x.drawImage(font, 0, 0);
+      x.globalCompositeOperation = "source-in";
+      x.fillStyle = color;
+      x.fillRect(0, 0, c.width, c.height);
+      return c;
+    });
+    drawMap();
+  };
+  font.src = "dbyte_1x.png?v=93df319e28";
+  addEventListener("resize", drawMap);
+
+  // Tunes on one square wave, like the PC speaker. A new tune cuts off the last one.
+  let audio = null, voice = null, tunes = [], soundOn = stored(SOUND_KEY) !== "off";
+  const SEMITONES = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+  const playTunes = () => {
+    if (!tunes.length || !audio || audio.state !== "running") return; // kept until the first tap or key lets sound start
+    if (voice) { voice.stop(); voice = null; }
+    const list = tunes.join(";").split(";");
+    tunes = [];
+    if (!soundOn) return;
+    voice = audio.createOscillator();
+    const gain = audio.createGain();
+    voice.type = "square";
+    gain.gain.value = 0;
+    voice.connect(gain).connect(audio.destination);
+    let at = audio.currentTime + 0.02, length = 0.2;
+    for (const note of list) {
+      if (note[0] === "L") { length = note.slice(1) / 1000; continue; }
+      voice.frequency.setValueAtTime(440 * 2 ** ((SEMITONES[note[0]] + (note[1] === "#" ? 1 : 0)) / 12 + (note.at(-1) - 4)), at);
+      gain.gain.setValueAtTime(0.05, at);
+      gain.gain.setValueAtTime(0, at + length - 0.015);
+      at += length;
+    }
+    voice.start();
+    voice.stop(at);
+  };
+  const wake = () => {
+    if (!audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    if (audio.state === "running") playTunes(); else audio.resume().then(playTunes).catch(() => {});
+  };
+  addEventListener("pointerup", wake);
+  addEventListener("keydown", wake);
+  const showSound = () => { $("sound").textContent = soundOn ? "Sound: on" : "Sound: off"; };
+  $("sound").onclick = () => {
+    soundOn = !soundOn;
+    store(SOUND_KEY, soundOn ? "" : "off");
+    if (!soundOn && voice) { voice.stop(); voice = null; }
+    showSound();
+  };
+  showSound();
+
+  const move = (way) => { if (playing && !(feedback && feedback.isOpen)) memory.exports.move(way); };
+  const WAYS = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || (feedback && feedback.isOpen) || !memory.exports || !memory.exports.move) return;
+    const list = [...choices.children], at = list.indexOf(document.activeElement);
+    if (playing) {
+      if (e.key in WAYS) { e.preventDefault(); move(WAYS[e.key]); }
+      else if ((e.key === "Escape" || e.key === "Backspace") && !e.repeat) { e.preventDefault(); list[0].click(); }
+      return;
+    }
+    if (e.key in WAYS) {
+      e.preventDefault();
+      if (e.repeat) return; // still held from walking
+      const to = at < 0 ? 0 : Math.max(0, Math.min(list.length - 1, at + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1)));
+      list[to]?.focus();
+    } else if (e.key === "Enter" || e.key === " ") {
+      if (e.repeat) e.preventDefault();
+      else if (document.activeElement === document.body) { e.preventDefault(); list[0]?.focus(); }
+    } else if (/^[yn]$/i.test(e.key) && !e.repeat) {
+      list.find((b) => b.textContent === (e.key.toLowerCase() === "y" ? "Yes" : "No"))?.click();
+    }
+  });
+  // The pad repeats while it is held.
+  let held = 0;
+  const release = () => { clearInterval(held); };
+  for (const button of $("pad").children) {
+    button.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      release();
+      move(+button.dataset.way);
+      const began = Date.now();
+      held = setInterval(() => { if (!playing) release(); else if (Date.now() - began > 300) move(+button.dataset.way); }, 110);
+    });
+    button.addEventListener("contextmenu", (e) => e.preventDefault());
+    button.addEventListener("click", (e) => { if (e.detail === 0) move(+button.dataset.way); }); // keyboard and screen readers
+  }
+  for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, release);
+
+  // "[olive]text[/]" to a coloured span; everything else is plain text.
+  const write = (el, text) => {
+    let into = el;
+    for (const part of text.split(/(\[(?:olive|red|\/)\])/)) {
+      if (part === "[/]") into = el;
+      else if (/^\[[a-z]+\]$/.test(part)) { into = document.createElement("span"); into.className = part.slice(1, -1); el.append(into); }
+      else into.append(part);
+    }
+  };
+
+  odin.runWasm("game.wasm?v=93df319e28", null, {
+    page: {
+      begin: (clear, isPlaying) => {
+        playing = !!isPlaying;
+        document.body.classList.toggle("playing", playing);
+        $("help").hidden = !playing;
+        if (clear) log.textContent = "";
+        choices.textContent = "";
+      },
+      add_line: (style, ptr, len) => {
+        const heading = style === 1, text = memory.loadString(ptr, len), el = document.createElement(heading ? "h1" : "p");
+        if (heading) { el.setAttribute("aria-label", text); el.textContent = TITLE_ART; } else write(el, text);
+        log.append(el);
+      },
+      set_title: (ptr, len) => { title.textContent = ""; write(title, memory.loadString(ptr, len)); },
+      add_choice: (ptr, len) => {
+        const button = document.createElement("button"), index = choices.children.length;
+        button.textContent = memory.loadString(ptr, len);
+        button.onclick = () => memory.exports.choose(index);
+        choices.append(button);
+      },
+      draw_map: (across, characterPtr, colorPtr) => {
+        size = across;
+        characters = new Uint8Array(memory.memory.buffer, characterPtr, size * size).slice();
+        colors = new Uint8Array(memory.memory.buffer, colorPtr, size * size).slice();
+        if (!size) log.style.maxHeight = "none";
+        drawMap();
+      },
+      play_tune: (ptr, len) => { tunes.push(memory.loadString(ptr, len)); },
+      finish: () => {
+        log.scrollTop = log.scrollHeight;
+        if (playing) document.activeElement?.blur?.(); else choices.firstChild?.focus({ preventScroll: true });
+        playTunes();
+      },
+      fetch_save: (ptr, cap) => {
+        const bytes = new TextEncoder().encode(stored(SAVE_KEY));
+        if (bytes.length > cap) return 0;
+        new Uint8Array(memory.memory.buffer, ptr, bytes.length).set(bytes);
+        return bytes.length;
+      },
+      store_save: (ptr, len) => store(SAVE_KEY, memory.loadString(ptr, len)),
+      random_seed: () => Math.floor(Math.random() * 2 ** 53),
+    },
+  }, memory);
+</script>
+</body>
+</html>

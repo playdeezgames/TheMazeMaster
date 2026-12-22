@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Screenshot harness (not shipped): plays the real build in a full-window frame for headless Chrome's
+     --screenshot. tools/make_shots.sh serves it beside the build as shot.html?scene=<name>. -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#0c0c0c;overflow:hidden}iframe{width:100vw;height:100vh;border:0;display:block}
+#cover{height:500px;display:flex;align-items:center;justify-content:center;gap:20px}
+#cover pre{margin:0;font:bold 15px/1.2 Consolas,"DejaVu Sans Mono",monospace;color:#e23bc8}</style></head>
+<body><script>
+// One world (the seed Math.random = 0.37 gives); a scene is where Dude stands (room, column, row), wounds, stacks
+// (item, count), the keys to press and the choices to make.
+const SCENES = {
+  title: null,
+  dungeon: { at: [46, 5, 8], keys: [] },
+  fight: { at: [46, 9, 2], keys: ["ArrowUp"], picks: ["Attack"] },
+  town: { at: [64, 10, 10], keys: [] },
+  trade: { at: [64, 10, 10], stacks: [0, 11, 2, 3], shop: 75, picks: ["Trade"] },
+  cover: { at: [57, 4, 8], keys: [] },
+};
+localStorage.clear();
+const name = new URLSearchParams(location.search).get("scene"), scene = SCENES[name];
+const f = document.createElement("iframe");
+const KEY = "the-maze-master:save";
+let step = 0;
+const run = () => {
+  const w = f.contentWindow, d = f.contentDocument, choices = d.getElementById("choices");
+  if (!choices || !choices.children.length || !w.eval("sheets")) return setTimeout(run, 50);
+  const press = (key) => w.dispatchEvent(new w.KeyboardEvent("keydown", { key }));
+  const pick = (text) => [...choices.children].find((b) => b.textContent === text).click();
+  if (scene && step === 0) {
+    w.Math.random = () => 0.37;
+    pick("Start");
+    const s = localStorage.getItem(KEY).split(" "), stacks = scene.stacks || [];
+    s.splice(3, 6, ...scene.at, 0, 0, stacks.length / 2, ...stacks);
+    localStorage.setItem(KEY, s.join(" "));
+    step = 1;
+    return w.location.reload();
+  }
+  if (scene?.shop) { // stand to its right and walk in
+    const i = w.eval("characters").indexOf(scene.shop), s = localStorage.getItem(KEY).split(" ");
+    if (step === 1) {
+      s[4] = i % 21 + 1; s[5] = Math.floor(i / 21);
+      localStorage.setItem(KEY, s.join(" "));
+      step = 2;
+      return w.location.reload();
+    }
+    press("ArrowLeft");
+  }
+  for (const key of scene?.keys || []) press(key);
+  for (const text of scene?.picks || []) pick(text);
+  if (name === "cover") {
+    const map = d.getElementById("map"), art = w.eval("TITLE_ART"), image = document.createElement("canvas");
+    image.width = map.width; image.height = map.height;
+    image.getContext("2d").drawImage(map, 0, 0);
+    image.style.cssText = "width:285px;height:380px";
+    document.body.innerHTML = '<div id="cover"><pre></pre></div>';
+    document.querySelector("pre").textContent = art;
+    document.getElementById("cover").append(image);
+    return;
+  }
+  f.focus();
+  if (choices.children.length > 1 || !scene) choices.firstChild.focus();
+  w.scrollTo(0, 0);
+};
+f.onload = run;
+f.src = "index.html";
+document.body.append(f);
+</script></body></html>
