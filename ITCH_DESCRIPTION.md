@@ -1,4 +1,4 @@
-<!-- DRAFT, December 22, 2026: waiting for the user's approval.
+<!-- Page copy and cover approved by the user December 22, 2026 ("Approve all three").
 Page: https://thegrumpygamedev.itch.io/the-maze-master (Jam for All BASIC Dialects (#4), 2023). Paste from the Latest version line down; nothing here is published by the repo.
 The author's own line ("Find the macguffin...") is kept; the controls are now a list.
 Page settings: kind HTML, played in browser, "Click to launch in fullscreen", mobile friendly, custom noun "Metaphor", AI disclosure Yes (Code; the page says "No generative AI was used", true of the 2023 build only), external link "Latest version (GitHub Pages)" to https://playdeezgames.github.io/TheMazeMaster/ . Status stays Released. Remove the 2023 Windows and Linux downloads (the rule for ports). -->
