@@ -16,7 +16,7 @@ sleep 1
 mkdir -p assets/screenshots
 shoot() { # scene, size, file
 	google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size="$2" --user-data-dir="$tmp/$1" \
-		--virtual-time-budget=3000 --screenshot="$PWD/$3" "http://localhost:$port/shot.html?scene=$1" >/dev/null 2>&1
+		--virtual-time-budget=12000 --screenshot="$PWD/$3" "http://localhost:$port/shot.html?scene=$1" >/dev/null 2>&1
 }
 jobs=()
 shoot title 960,720 assets/screenshots/01-title.png & jobs+=($!)
